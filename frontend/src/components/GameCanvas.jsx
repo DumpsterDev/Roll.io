@@ -155,6 +155,20 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     // Collisions
     let groundedCount = 0;
     let grounded = false;
+    let blockedByWall = false; // true when active contact normal is near-vertical
+    Matter.Events.on(engine, "beforeUpdate", () => {
+      blockedByWall = false;
+    });
+    Matter.Events.on(engine, "collisionActive", (e) => {
+      for (const pair of e.pairs) {
+        const labels = [pair.bodyA.label, pair.bodyB.label];
+        if (labels.includes("ball") && (labels.includes("platform") || labels.includes("ink") || labels.includes("wall"))) {
+          // |normal.x| ≈ 1 means the contact surface is (near-)vertical → a wall
+          const nx = Math.abs(pair.collision.normal.x);
+          if (nx > 0.85) blockedByWall = true;
+        }
+      }
+    });
     Matter.Events.on(engine, "collisionStart", (e) => {
       for (const pair of e.pairs) {
         const labels = [pair.bodyA.label, pair.bodyB.label];
@@ -221,6 +235,20 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       raf = requestAnimationFrame(render);
 
       // (ball propulsion handled below via the grounded-check applyForce)
+
+      // Preserve forward momentum: while grounded and NOT pressed against a
+      // near-vertical wall, keep horizontal speed at or above the target.
+      // This makes ramps not sap momentum — only a real wall (≥ ~90°) blocks.
+      if (!stateRef.current.ended && !stateRef.current.paused) {
+        const TARGET_VX = 4.5;
+        if (grounded && !blockedByWall && ball.velocity.x < TARGET_VX) {
+          Matter.Body.setVelocity(ball, { x: TARGET_VX, y: ball.velocity.y });
+        }
+        // Cap runaway speed on steep downhills so control stays sane.
+        if (ball.velocity.x > 12) {
+          Matter.Body.setVelocity(ball, { x: 12, y: ball.velocity.y });
+        }
+      }
 
       // Lose if ball falls out
       if (!stateRef.current.ended && ball.position.y > WORLD_H + 120) {
