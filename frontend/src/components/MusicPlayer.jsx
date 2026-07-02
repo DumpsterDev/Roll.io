@@ -17,7 +17,7 @@ export default function MusicPlayer() {
     const audio = audioRef.current;
     if (!audio) return;
     audio.loop = true;
-    audio.volume = 0.35;
+    audio.volume = 0.12;
     audio.muted = muted;
 
     const tryStart = () => {
