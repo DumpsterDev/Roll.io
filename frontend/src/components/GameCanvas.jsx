@@ -22,6 +22,9 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    // Reset lifecycle flag on every (re)mount / retry
+    stateRef.current.ended = false;
+
     // High-DPI scaling
     const ctx = canvas.getContext("2d");
 
@@ -59,6 +62,8 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     });
 
     Matter.Composite.add(engine.world, [...walls, ...platforms, ...hazards, ball]);
+    // Kick the ball rightward on spawn so it rolls immediately
+    Matter.Body.setVelocity(ball, { x: 4, y: 0 });
 
     // Drawing state
     const drawn = []; // { body, length }
@@ -68,6 +73,9 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     let lastPoint = null;
     const MIN_SEG = 12;
 
+    // Uniform-scale view (populated each frame in render)
+    const view = { scale: 1, offX: 0, offY: 0 };
+
     const inkRemaining = () => Math.max(0, 1 - inkUsed / inkMax);
 
     onInkChange && onInkChange(1);
@@ -76,9 +84,11 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       const rect = canvas.getBoundingClientRect();
       const cx = "touches" in evt ? evt.touches[0].clientX : evt.clientX;
       const cy = "touches" in evt ? evt.touches[0].clientY : evt.clientY;
-      const scaleX = WORLD_W / rect.width;
-      const scaleY = WORLD_H / rect.height;
-      return { x: (cx - rect.left) * scaleX, y: (cy - rect.top) * scaleY };
+      // Canvas backing store is in device-pixels; view.* is in device-pixel space.
+      const dpr = window.devicePixelRatio || 1;
+      const px = (cx - rect.left) * dpr;
+      const py = (cy - rect.top) * dpr;
+      return { x: (px - view.offX) / view.scale, y: (py - view.offY) / view.scale };
     }
 
     function addSegment(p1, p2) {
@@ -154,6 +164,12 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     const runner = Matter.Runner.create();
     Matter.Runner.run(runner, engine);
 
+    // Stuck detection
+    let stuckPos = { x: ball.position.x, y: ball.position.y };
+    let stuckFrames = 0;
+    const STUCK_LIMIT = 60; // ~1s at 60fps
+    const STUCK_EPS = 2.5;
+
     function endGame(won) {
       if (stateRef.current.ended) return;
       stateRef.current.ended = true;
@@ -188,9 +204,10 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       // Nudge the ball rightward so it keeps rolling
       if (!stateRef.current.ended && !paused) {
         const vx = ball.velocity.x;
-        const minVx = 3.2;
+        const minVx = 3.5;
         if (vx < minVx) {
-          Matter.Body.applyForce(ball, ball.position, { x: 0.0015, y: 0 });
+          // Use setVelocity as a floor so the ball actually rolls
+          Matter.Body.setVelocity(ball, { x: minVx, y: ball.velocity.y });
         }
         // Cap max velocity for control
         if (ball.velocity.x > 8) {
@@ -202,6 +219,21 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       if (!stateRef.current.ended && ball.position.y > WORLD_H + 120) {
         endGame(false);
       }
+
+      // Stuck detection – if ball barely moves for STUCK_LIMIT frames, respawn/lose
+      if (!stateRef.current.ended && !paused) {
+        const dxs = ball.position.x - stuckPos.x;
+        const dys = ball.position.y - stuckPos.y;
+        if (Math.hypot(dxs, dys) < STUCK_EPS) {
+          stuckFrames += 1;
+          if (stuckFrames > STUCK_LIMIT) {
+            endGame(false);
+          }
+        } else {
+          stuckFrames = 0;
+          stuckPos = { x: ball.position.x, y: ball.position.y };
+        }
+      }
       // Win if ball reaches goal proximity
       if (!stateRef.current.ended) {
         const dx = ball.position.x - level.goal.x;
@@ -212,35 +244,36 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       }
 
       // Draw
-      const dpr = window.devicePixelRatio || 1;
       const w = canvas.width;
       const h = canvas.height;
-      const sx = w / WORLD_W;
-      const sy = h / WORLD_H;
+      // Uniform scale + letterbox so ball stays circular regardless of viewport aspect
+      const scale = Math.min(w / WORLD_W, h / WORLD_H);
+      const offX = (w - WORLD_W * scale) / 2;
+      const offY = (h - WORLD_H * scale) / 2;
+      view.scale = scale;
+      view.offX = offX;
+      view.offY = offY;
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      // Background gradient
+      // Background gradient (fills full canvas, including letterbox bars)
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, "#050505");
       grad.addColorStop(1, "#0a0a12");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
-      // Grid
+      // Grid (drawn in world coords using uniform scale)
+      ctx.setTransform(scale, 0, 0, scale, offX, offY);
       ctx.strokeStyle = "rgba(0,240,255,0.06)";
-      ctx.lineWidth = 1;
-      const step = 80 * sx;
-      for (let x = 0; x < w; x += step) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      ctx.lineWidth = 1 / scale;
+      for (let x = 0; x <= WORLD_W; x += 80) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); ctx.stroke();
       }
-      const stepY = 80 * sy;
-      for (let y = 0; y < h; y += stepY) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      for (let y = 0; y <= WORLD_H; y += 80) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
       }
-
-      ctx.setTransform(sx, 0, 0, sy, 0, 0);
 
       // Platforms
       ctx.fillStyle = "rgba(255,255,255,0.9)";
