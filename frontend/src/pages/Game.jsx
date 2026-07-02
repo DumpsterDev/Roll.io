@@ -7,6 +7,7 @@ import ResultModal from "@/components/ResultModal";
 import TutorialOverlay from "@/components/TutorialOverlay";
 import { generateLevel, TOTAL_LEVELS } from "@/lib/levels";
 import { submitResult } from "@/lib/api";
+import { playSfx, SFX } from "@/lib/sfx";
 
 export default function Game() {
   const { levelId } = useParams();
@@ -43,12 +44,14 @@ export default function Game() {
 
   const handleWin = async ({ inkRemaining, stars }) => {
     setResult({ won: true, stars, inkRemaining });
+    playSfx(SFX.win);
     try {
       await submitResult({ levelId: id, stars, inkRemaining });
     } catch (e) { /* offline is fine */ }
   };
   const handleLose = () => {
     setResult({ won: false });
+    playSfx(SFX.lose);
   };
   const doRetry = () => {
     // Clear result FIRST so paused becomes false before we rebuild the engine

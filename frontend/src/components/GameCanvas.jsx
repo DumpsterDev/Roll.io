@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Matter from "matter-js";
 import { WORLD_W, WORLD_H } from "@/lib/levels";
+import { playSfx, SFX } from "@/lib/sfx";
 
 /**
  * GameCanvas – Matter.js physics + custom neon renderer + line drawing.
@@ -128,6 +129,7 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       if (inkUsed >= inkMax) return;
       drawing = true;
       lastPoint = toWorld(evt);
+      playSfx(SFX.draw);
     }
     function handleMove(evt) {
       if (!drawing) return;

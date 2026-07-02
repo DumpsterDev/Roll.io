@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SpeakerHigh, SpeakerSlash } from "@phosphor-icons/react";
 
-const TRACK_URL =
-  "https://customer-assets.emergentagent.com/job_ball-draw-puzzle/artifacts/dr51bjhc_djartmusic-i-love-my-8-bit-game-console-301272.mp3";
+const TRACK_URL = process.env.PUBLIC_URL + "/audio/music.mp3";
 const STORAGE_KEY = "rollio_muted";
 
 /**
