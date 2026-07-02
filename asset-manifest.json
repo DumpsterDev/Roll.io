@@ -1,0 +1,13 @@
+{
+  "files": {
+    "main.css": "/Roll.io/static/css/main.53018ea9.css",
+    "main.js": "/Roll.io/static/js/main.e22ec8bd.js",
+    "index.html": "/Roll.io/index.html",
+    "main.53018ea9.css.map": "/Roll.io/static/css/main.53018ea9.css.map",
+    "main.e22ec8bd.js.map": "/Roll.io/static/js/main.e22ec8bd.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.53018ea9.css",
+    "static/js/main.e22ec8bd.js"
+  ]
+}
