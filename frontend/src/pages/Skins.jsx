@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, Lock, Check } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { SKINS, isUnlocked, getEquippedSkinId, setEquippedSkinId, skinImageUrl } from "@/lib/skins";
+import { SKINS, isUnlocked, getEquippedSkinId, setEquippedSkinId } from "@/lib/skins";
 import { fetchProgress } from "@/lib/api";
 
 export default function Skins() {
@@ -47,6 +47,17 @@ export default function Skins() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {SKINS.length === 0 && (
+            <div className="col-span-full glass-panel rounded-2xl p-10 text-center">
+              <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-neon-cyan">// Empty wardrobe</p>
+              <h2 className="mt-2 font-display font-black text-3xl tracking-tighter">No skins yet.</h2>
+              <p className="mt-3 font-mono text-sm text-white/60 max-w-md mx-auto">
+                Drop PNG files into <span className="text-neon-cyan">src/skins/</span> and rebuild.
+                Optional unlock rules go after <span className="text-neon-cyan">__</span> in the filename
+                (e.g. <span className="text-neon-cyan">lime__beat_5.png</span>).
+              </p>
+            </div>
+          )}
           {SKINS.map((skin) => {
             const unlocked = isUnlocked(skin, progress);
             const active = equipped === skin.id;
@@ -70,13 +81,10 @@ export default function Skins() {
                 {/* Orb preview */}
                 <div className="relative aspect-square w-full flex items-center justify-center mb-3">
                   <div
-                    className="w-20 h-20 rounded-full"
+                    className="w-20 h-20 rounded-full bg-cover bg-center"
                     style={{
-                      background: `radial-gradient(circle at 35% 30%, #ffffff 0%, ${skin.color} 40%, ${skin.color}CC 100%)`,
-                      boxShadow: unlocked ? `0 0 30px ${skin.glow}, 0 0 60px ${skin.glow}55` : "none",
-                      backgroundImage: `url(${skinImageUrl(skin.id)}), radial-gradient(circle at 35% 30%, #ffffff 0%, ${skin.color} 40%, ${skin.color}CC 100%)`,
-                      backgroundSize: "cover, cover",
-                      backgroundPosition: "center",
+                      backgroundImage: `url(${skin.image})`,
+                      boxShadow: unlocked ? `0 0 30px rgba(0,240,255,0.35)` : "none",
                       filter: unlocked ? "none" : "grayscale(1) brightness(0.55)",
                     }}
                   />

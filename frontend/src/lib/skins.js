@@ -1,28 +1,61 @@
-// Skins registry + unlock logic. Images are optional — drop PNGs into
-// /public/skins/<id>.png later and they will be used automatically.
-// Falls back to a colored/gradient orb when no image is present.
+// File-driven skins template.
+//
+// Any PNG dropped into `src/skins/` becomes a skin at build time.
+// If the folder is empty, there are no skins.
+//
+// Unlock rules are optional and encoded in the filename after `__`:
+//   cosmos.png                → always unlocked
+//   lime__beat_5.png          → beat level 5
+//   sniper__star_10.png       → 3★ on level 10
+//   galaxy__total_100.png     → 100 total stars
 
-export const SKINS = [
-  { id: "cyan",       name: "Default",       color: "#00F0FF", glow: "#00F0FF", unlock: { type: "default" } },
-  { id: "lime",       name: "Lime Bolt",     color: "#39FF14", glow: "#39FF14", unlock: { type: "beat_level",   value: 5,  label: "Beat level 05" } },
-  { id: "magenta",    name: "Hot Magenta",   color: "#FF3CE0", glow: "#FF3CE0", unlock: { type: "beat_level",   value: 10, label: "Beat level 10" } },
-  { id: "sunburst",   name: "Sunburst",      color: "#FFB800", glow: "#FF6A00", unlock: { type: "beat_level",   value: 20, label: "Beat level 20" } },
-  { id: "ice",        name: "Ice Core",      color: "#B8F1FF", glow: "#7CE0FF", unlock: { type: "beat_level",   value: 30, label: "Beat level 30" } },
-  { id: "eclipse",    name: "Eclipse",       color: "#0B0B12", glow: "#FFFFFF", unlock: { type: "beat_level",   value: 40, label: "Beat level 40" } },
-  { id: "prism",      name: "Prism",         color: "#FFFFFF", glow: "#FF00E6", unlock: { type: "beat_level",   value: 50, label: "Beat all 50 levels" } },
-  { id: "sniper",     name: "Sniper",        color: "#FF003C", glow: "#FF003C", unlock: { type: "three_stars",  value: 10, label: "3★ on level 10" } },
-  { id: "artisan",    name: "Artisan",       color: "#C77BFF", glow: "#C77BFF", unlock: { type: "three_stars",  value: 25, label: "3★ on level 25" } },
-  { id: "godhand",    name: "God Hand",      color: "#FFE600", glow: "#FFE600", unlock: { type: "three_stars",  value: 50, label: "3★ on level 50" } },
-  { id: "rising",     name: "Rising Star",   color: "#FF9BE7", glow: "#FF9BE7", unlock: { type: "total_stars",  value: 15, label: "Collect 15 stars" } },
-  { id: "constellation", name: "Constellation", color: "#8BD3FF", glow: "#8BD3FF", unlock: { type: "total_stars", value: 50,  label: "Collect 50 stars" } },
-  { id: "galaxy",     name: "Galaxy",        color: "#8A5CFF", glow: "#00F0FF", unlock: { type: "total_stars",  value: 100, label: "Collect 100 stars" } },
-  { id: "cosmos",     name: "Cosmos",        color: "#00FFA6", glow: "#FF00E6", unlock: { type: "total_stars",  value: 150, label: "Collect all 150 stars" } },
-];
+const req = require.context("../skins", false, /\.png$/);
+
+function titleCase(s) {
+  return s
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function parseUnlock(rule) {
+  if (!rule) return { type: "default", label: "Always unlocked" };
+  const [type, rawVal] = rule.split("_");
+  const value = parseInt(rawVal, 10);
+  if (Number.isNaN(value)) return { type: "default", label: "Always unlocked" };
+  if (type === "beat") {
+    return { type: "beat_level", value, label: `Beat level ${String(value).padStart(2, "0")}` };
+  }
+  if (type === "star") {
+    return { type: "three_stars", value, label: `3★ on level ${String(value).padStart(2, "0")}` };
+  }
+  if (type === "total") {
+    return { type: "total_stars", value, label: `Collect ${value} stars` };
+  }
+  return { type: "default", label: "Always unlocked" };
+}
+
+function fromFile(fileName) {
+  // e.g. "./lime__beat_5.png"
+  const base = fileName.replace(/^\.\//, "").replace(/\.png$/i, "");
+  const [id, rule] = base.split("__");
+  return {
+    id,
+    name: titleCase(id),
+    image: req(fileName),
+    unlock: parseUnlock(rule),
+  };
+}
+
+export const SKINS = req.keys().map(fromFile);
 
 const EQUIPPED_KEY = "rollio_skin_v1";
 
 export function getEquippedSkinId() {
-  return localStorage.getItem(EQUIPPED_KEY) || "cyan";
+  const stored = localStorage.getItem(EQUIPPED_KEY);
+  if (stored && SKINS.some((s) => s.id === stored)) return stored;
+  return SKINS[0]?.id || null;
 }
 
 export function setEquippedSkinId(id) {
@@ -47,14 +80,11 @@ export function isUnlocked(skin, progress) {
   }
 }
 
-export function getUnlockedIds(progress) {
-  return SKINS.filter((s) => isUnlocked(s, progress)).map((s) => s.id);
-}
-
 export function getSkinById(id) {
-  return SKINS.find((s) => s.id === id) || SKINS[0];
+  return SKINS.find((s) => s.id === id) || SKINS[0] || null;
 }
 
 export function skinImageUrl(id) {
-  return `${process.env.PUBLIC_URL || ""}/skins/${id}.png`;
+  const skin = getSkinById(id);
+  return skin?.image || "";
 }
