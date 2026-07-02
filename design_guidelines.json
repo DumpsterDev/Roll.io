@@ -1,0 +1,84 @@
+{
+  "theme": "Dark",
+  "archetype": "7 (Electric & Neon)",
+  "reasoning": "The problem statement explicitly requests a 'Minimalist neon/dark (glowing ball, bright drawn lines)' art style. This perfectly maps to Archetype 7, using deep blacks with high-contrast electric accents.",
+  "typography": {
+    "headings": {
+      "font": "Unbounded",
+      "weights": ["black", "bold"],
+      "classes": "font-black tracking-tighter leading-none"
+    },
+    "body": {
+      "font": "Azeret Mono",
+      "weights": ["regular", "medium", "bold"],
+      "classes": "font-medium leading-relaxed tracking-tight"
+    },
+    "labels": {
+      "font": "Azeret Mono",
+      "classes": "uppercase tracking-[0.2em] text-xs font-bold"
+    }
+  },
+  "colors": {
+    "background": "#050505",
+    "primary": "#00F0FF",
+    "secondary": "#FFE600",
+    "accent": "#FF003C",
+    "ink": "#39FF14",
+    "surface": "rgba(0,0,0,0.6)",
+    "border": "rgba(255,255,255,0.1)",
+    "tailwind_overrides": {
+      "primary": "180 100% 50%",
+      "background": "0 0% 2%"
+    }
+  },
+  "surfaces": {
+    "hud_panel": "bg-black/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,240,255,0.12)]",
+    "modal_window": "bg-black/80 backdrop-blur-2xl border border-[#00F0FF]/30 shadow-[0_0_40px_rgba(0,240,255,0.2)]",
+    "level_card_locked": "bg-white/5 border border-white/10 opacity-50",
+    "level_card_unlocked": "bg-white/5 border border-[#00F0FF]/40 hover:border-[#00F0FF] hover:-translate-y-1 hover:shadow-[0_0_15px_rgba(0,240,255,0.5)] transition-all"
+  },
+  "layout": {
+    "spacing_strategy": "Generous spacing (p-8, p-12) for modals and landing screens. Strict dense grids (gap-4) for the 50-level select view.",
+    "level_select_grid": "grid grid-cols-4 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 gap-3 p-6",
+    "game_container": "relative w-full h-screen overflow-hidden bg-[#050505]",
+    "canvas_layer": "absolute inset-0 z-0",
+    "hud_layer": "absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-6 md:p-8"
+  },
+  "motion": {
+    "hover_state": "-translate-y-1 drop-shadow-[0_0_15px_rgba(0,240,255,0.8)]",
+    "hud_entrance": "framer-motion spring animation with slight scale up",
+    "physics_render": "Matter.js rendering loop with continuous canvas clearing. Add trailing motion blur effect to the ball on the canvas."
+  },
+  "image_urls": [
+    {
+      "category": "hero_background",
+      "url": "https://images.unsplash.com/photo-1625685554446-9c0dc87d506a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwxfHxuZW9uJTIwbGFzZXIlMjBhYnN0cmFjdCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc4Mjk3MzE1MXww&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract blue and white neon light streaks for the landing page background. Must have a heavy dark overlay (bg-black/80) so text remains readable."
+    },
+    {
+      "category": "brand_concept",
+      "url": "https://images.unsplash.com/photo-1679027506214-b9e78b7c64dc?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHwxfHxnbG93aW5nJTIwc3BoZXJlJTIwZGFya3xlbnwwfHx8fDE3ODI5NzMxNTF8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Hand holding a glowing sphere in the dark. Use as a hero or decorative element in the Profile/Progress page to represent achievement."
+    }
+  ],
+  "components": {
+    "HUD_InkMeter": "A heavily customized Shadcn Progress bar. Height: h-2 or h-3. Fill color: #39FF14 (Neon Green) with a drop shadow. Background: bg-white/10.",
+    "Navigation": "Sticky or absolute crystal glass header (`bg-black/60 backdrop-blur-xl border-b border-white/10`). Includes the Roll.io glowing text logo and Profile link.",
+    "Canvas_Engine": "A React component wrapping Matter.js Engine, Render, Runner, World, and Bodies. Needs mouse constraints to detect drawing."
+  },
+  "accessibility": {
+    "data_testid_rule": "Every single interactive element (buttons, level cards, modals, form inputs) MUST have a unique data-testid attribute in kebab-case.",
+    "contrast": "Neon colors naturally have high contrast against #050505. For text inside neon buttons, always use pure black (#000000) for maximum legibility."
+  },
+  "icons_library": "@phosphor-icons/react (Use Duotone or Regular weights)",
+  "instructions_to_main_agent": [
+    "1. Setup & Install: Run `yarn add framer-motion matter-js @phosphor-icons/react`.",
+    "2. Fonts: Import 'Unbounded' and 'Azeret Mono' via Google Fonts in `index.html` or `index.css`.",
+    "3. Tailwind Config: Update colors, font-family, and keyframes to match the Neon archetype (Primary: #00F0FF, Background: #050505).",
+    "4. Global CSS: Implement a dark mode baseline. Do not use generic fonts for headers.",
+    "5. Landing Page: Build using pure HTML/Tailwind. Implement a massive typography hero with the `hero_background` image behind a `bg-black/80` scrim.",
+    "6. Game UI: The HUD MUST be layered over the canvas. The wrapper `hud_layer` should have `pointer-events-none`, but the buttons/meters inside must explicitly have `pointer-events-auto` so they can be clicked without blocking canvas interaction.",
+    "7. Matter.js Setup: The game canvas must act as the primary physics loop. The ball should glow (via canvas shadowBlur and shadowColor).",
+    "8. Testing: Enforce `data-testid` on Level Select buttons, Play CTA, Pause/Retry buttons, and Profile sections."
+  ]
+}
