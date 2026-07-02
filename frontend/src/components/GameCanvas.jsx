@@ -119,7 +119,7 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     }
 
     function handleDown(evt) {
-      if (paused || stateRef.current.ended) return;
+      if (stateRef.current.paused || stateRef.current.ended) return;
       evt.preventDefault();
       if (inkUsed >= inkMax) return;
       drawing = true;
@@ -217,19 +217,7 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     function render() {
       raf = requestAnimationFrame(render);
 
-      // Nudge the ball rightward so it keeps rolling
-      if (!stateRef.current.ended && !paused) {
-        const vx = ball.velocity.x;
-        const minVx = 3.5;
-        if (vx < minVx) {
-          // Use setVelocity as a floor so the ball actually rolls
-          Matter.Body.setVelocity(ball, { x: minVx, y: ball.velocity.y });
-        }
-        // Cap max velocity for control
-        if (ball.velocity.x > 8) {
-          Matter.Body.setVelocity(ball, { x: 8, y: ball.velocity.y });
-        }
-      }
+      // (ball propulsion handled below via the grounded-check applyForce)
 
       // Lose if ball falls out
       if (!stateRef.current.ended && ball.position.y > WORLD_H + 120) {
@@ -237,7 +225,7 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       }
 
       // Stuck detection – if ball barely moves for STUCK_LIMIT frames, respawn/lose
-      if (!stateRef.current.ended && !paused) {
+      if (!stateRef.current.ended && !stateRef.current.paused) {
         const dxs = ball.position.x - stuckPos.x;
         const dys = ball.position.y - stuckPos.y;
         if (Math.hypot(dxs, dys) < STUCK_EPS) {

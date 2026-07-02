@@ -34,13 +34,13 @@ export default function Game() {
     setResult({ won: false });
   };
   const doRetry = () => {
-    // Hard reload — guarantees a fresh Matter.js engine & clean refs
-    window.location.reload();
+    // Clear result FIRST so paused becomes false before we rebuild the engine
+    setResult(null);
+    setPaused(false);
+    setInkRatio(1);
+    setResetKey((k) => k + 1);
   };
-
-  const goToLevel = (targetId) => {
-    window.location.href = `/play/${targetId}`;
-  };
+  const goToNext = () => nextId && navigate(`/play/${nextId}`);
 
   const nextId = id < TOTAL_LEVELS ? id + 1 : null;
   const inkColor =
@@ -179,7 +179,7 @@ export default function Game() {
           stars={result.stars || 0}
           inkRemaining={result.inkRemaining || 0}
           onRetry={doRetry}
-          onNext={() => goToLevel(nextId)}
+          onNext={goToNext}
           nextLevelId={result.won ? nextId : null}
         />
       )}

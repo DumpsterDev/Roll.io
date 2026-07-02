@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, CaretRight, ArrowUUpLeft, Question, MedalMilitary, ListBullets, X } from "@phosphor-icons/react";
 import { fetchProgress } from "@/lib/api";
@@ -9,6 +10,7 @@ import { TOTAL_LEVELS } from "@/lib/levels";
  * PLAY / CONTINUE / LEVELS / HOW TO PLAY / CREDITS
  */
 export default function Landing() {
+  const navigate = useNavigate();
   const [continueId, setContinueId] = useState(1);
   const [totalStars, setTotalStars] = useState(0);
   const [modal, setModal] = useState(null); // 'how' | 'credits' | null
@@ -26,7 +28,7 @@ export default function Landing() {
       .catch(() => {});
   }, []);
 
-  const go = (path) => () => (window.location.href = path);
+  const go = (path) => () => navigate(path);
 
   const items = [
     { key: "play", label: "Play", sub: "Start from level 01", icon: Play, action: go("/play/1"), primary: true },
