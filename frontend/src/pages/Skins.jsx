@@ -87,6 +87,7 @@ export default function Skins() {
                   )}
                 </div>
                 <p className="font-display font-black text-base leading-none">{skin.name}</p>
+                <p className="mt-1 font-mono text-[10px] text-neon-cyan/80">{skin.id}</p>
                 <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.2em] text-white/50">
                   {unlocked ? (active ? "Equipped" : "Tap to equip") : skin.unlock.label}
                 </p>
