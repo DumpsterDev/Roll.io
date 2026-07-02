@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,7 +6,7 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Dict, Optional
 import uuid
 from datetime import datetime, timezone
 
@@ -14,59 +14,101 @@ from datetime import datetime, timezone
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ---------- Models ----------
+class LevelResult(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    level_id: int
+    stars: int = 0            # 0-3
+    ink_remaining: float = 0  # 0-1
+    completed_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+class SubmitResult(BaseModel):
+    user_id: str
+    level_id: int
+    stars: int
+    ink_remaining: float
+
+
+class Progress(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    user_id: str
+    levels: Dict[str, LevelResult] = Field(default_factory=dict)
+    total_stars: int = 0
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+# ---------- Routes ----------
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Roll.io API", "levels": 50}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/progress/{user_id}", response_model=Progress)
+async def get_progress(user_id: str):
+    doc = await db.progress.find_one({"user_id": user_id}, {"_id": 0})
+    if not doc:
+        return Progress(user_id=user_id)
+    # Rehydrate LevelResult objects
+    doc.setdefault("levels", {})
+    return Progress(**doc)
 
-# Include the router in the main app
+
+@api_router.post("/progress", response_model=Progress)
+async def submit_result(payload: SubmitResult):
+    if payload.stars < 0 or payload.stars > 3:
+        raise HTTPException(status_code=400, detail="stars must be 0-3")
+    if payload.level_id < 1 or payload.level_id > 50:
+        raise HTTPException(status_code=400, detail="level_id must be 1-50")
+
+    existing = await db.progress.find_one({"user_id": payload.user_id}, {"_id": 0}) or {
+        "user_id": payload.user_id,
+        "levels": {},
+    }
+    levels = existing.get("levels", {}) or {}
+    key = str(payload.level_id)
+    prior = levels.get(key)
+    new_result = LevelResult(
+        level_id=payload.level_id,
+        stars=payload.stars,
+        ink_remaining=payload.ink_remaining,
+    ).model_dump()
+    # Keep best result
+    if not prior or payload.stars > prior.get("stars", 0) or (
+        payload.stars == prior.get("stars", 0)
+        and payload.ink_remaining > prior.get("ink_remaining", 0)
+    ):
+        levels[key] = new_result
+
+    total_stars = sum(v.get("stars", 0) for v in levels.values())
+    updated = {
+        "user_id": payload.user_id,
+        "levels": levels,
+        "total_stars": total_stars,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.progress.update_one(
+        {"user_id": payload.user_id},
+        {"$set": updated},
+        upsert=True,
+    )
+    return Progress(**updated)
+
+
+@api_router.get("/leaderboard")
+async def leaderboard():
+    cursor = db.progress.find({}, {"_id": 0, "user_id": 1, "total_stars": 1}).sort("total_stars", -1).limit(10)
+    return await cursor.to_list(10)
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,12 +119,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

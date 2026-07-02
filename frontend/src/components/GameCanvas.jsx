@@ -1,0 +1,356 @@
+import { useEffect, useRef, useState } from "react";
+import Matter from "matter-js";
+import { WORLD_W, WORLD_H } from "@/lib/levels";
+
+/**
+ * GameCanvas – Matter.js physics + custom neon renderer + line drawing.
+ * Props:
+ *  - level: level object from generateLevel
+ *  - onWin({ inkRemaining, stars })
+ *  - onLose()
+ *  - paused: boolean
+ *  - onInkChange(ratio 0..1)
+ *  - resetKey: bump to reset scene
+ */
+export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, resetKey }) {
+  const canvasRef = useRef(null);
+  const wrapperRef = useRef(null);
+  const stateRef = useRef({});
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    // High-DPI scaling
+    const ctx = canvas.getContext("2d");
+
+    const engine = Matter.Engine.create();
+    engine.world.gravity.y = 1.1;
+
+    const walls = [
+      Matter.Bodies.rectangle(-40, WORLD_H / 2, 80, WORLD_H * 2, { isStatic: true, label: "wall" }),
+      Matter.Bodies.rectangle(WORLD_W + 40, WORLD_H / 2, 80, WORLD_H * 2, { isStatic: true, label: "wall" }),
+    ];
+
+    const platforms = level.platforms.map((p) =>
+      Matter.Bodies.rectangle(p.x, p.y, p.w, p.h, {
+        isStatic: true,
+        label: "platform",
+        friction: 0.02,
+        render: { fillStyle: "#ffffff" },
+      })
+    );
+
+    const hazards = level.hazards.map((h) =>
+      Matter.Bodies.rectangle(h.x, h.y, h.w, h.h, {
+        isStatic: true,
+        isSensor: true,
+        label: "hazard",
+      })
+    );
+
+    const ball = Matter.Bodies.circle(level.start.x, level.start.y, level.start.r, {
+      restitution: 0.15,
+      friction: 0.02,
+      frictionAir: 0.005,
+      density: 0.002,
+      label: "ball",
+    });
+
+    Matter.Composite.add(engine.world, [...walls, ...platforms, ...hazards, ball]);
+
+    // Drawing state
+    const drawn = []; // { body, length }
+    let inkUsed = 0;
+    const inkMax = level.ink;
+    let drawing = false;
+    let lastPoint = null;
+    const MIN_SEG = 12;
+
+    const inkRemaining = () => Math.max(0, 1 - inkUsed / inkMax);
+
+    onInkChange && onInkChange(1);
+
+    function toWorld(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = "touches" in evt ? evt.touches[0].clientX : evt.clientX;
+      const cy = "touches" in evt ? evt.touches[0].clientY : evt.clientY;
+      const scaleX = WORLD_W / rect.width;
+      const scaleY = WORLD_H / rect.height;
+      return { x: (cx - rect.left) * scaleX, y: (cy - rect.top) * scaleY };
+    }
+
+    function addSegment(p1, p2) {
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 4) return false;
+      const remaining = inkMax - inkUsed;
+      if (remaining <= 0) return false;
+      const useLen = Math.min(len, remaining);
+      const ratio = useLen / len;
+      const ex = p1.x + dx * ratio;
+      const ey = p1.y + dy * ratio;
+      const cx = (p1.x + ex) / 2;
+      const cy = (p1.y + ey) / 2;
+      const angle = Math.atan2(ey - p1.y, ex - p1.x);
+      const body = Matter.Bodies.rectangle(cx, cy, useLen, 8, {
+        isStatic: true,
+        angle,
+        friction: 0.05,
+        label: "ink",
+      });
+      Matter.Composite.add(engine.world, body);
+      drawn.push({ body, length: useLen, p1: { x: p1.x, y: p1.y }, p2: { x: ex, y: ey } });
+      inkUsed += useLen;
+      onInkChange && onInkChange(inkRemaining());
+      return true;
+    }
+
+    function handleDown(evt) {
+      if (paused || stateRef.current.ended) return;
+      evt.preventDefault();
+      if (inkUsed >= inkMax) return;
+      drawing = true;
+      lastPoint = toWorld(evt);
+    }
+    function handleMove(evt) {
+      if (!drawing) return;
+      evt.preventDefault();
+      const p = toWorld(evt);
+      const d = Math.hypot(p.x - lastPoint.x, p.y - lastPoint.y);
+      if (d >= MIN_SEG) {
+        addSegment(lastPoint, p);
+        lastPoint = p;
+      }
+    }
+    function handleUp(evt) {
+      if (!drawing) return;
+      evt.preventDefault();
+      drawing = false;
+      lastPoint = null;
+    }
+
+    canvas.addEventListener("mousedown", handleDown);
+    canvas.addEventListener("mousemove", handleMove);
+    window.addEventListener("mouseup", handleUp);
+    canvas.addEventListener("touchstart", handleDown, { passive: false });
+    canvas.addEventListener("touchmove", handleMove, { passive: false });
+    window.addEventListener("touchend", handleUp);
+
+    // Collisions
+    Matter.Events.on(engine, "collisionStart", (e) => {
+      for (const pair of e.pairs) {
+        const labels = [pair.bodyA.label, pair.bodyB.label];
+        if (labels.includes("ball") && labels.includes("hazard")) {
+          endGame(false);
+        }
+      }
+    });
+
+    // Game loop
+    let raf = 0;
+    const runner = Matter.Runner.create();
+    Matter.Runner.run(runner, engine);
+
+    function endGame(won) {
+      if (stateRef.current.ended) return;
+      stateRef.current.ended = true;
+      const remaining = inkRemaining();
+      if (won) {
+        let stars = 1;
+        if (remaining > 0.33) stars = 2;
+        if (remaining > 0.66) stars = 3;
+        onWin && onWin({ inkRemaining: remaining, stars });
+      } else {
+        onLose && onLose();
+      }
+    }
+
+    function resizeCanvas() {
+      const wrap = wrapperRef.current;
+      if (!wrap) return;
+      const rect = wrap.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      canvas.style.width = rect.width + "px";
+      canvas.style.height = rect.height + "px";
+    }
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+    setReady(true);
+
+    function render() {
+      raf = requestAnimationFrame(render);
+
+      // Nudge the ball rightward so it keeps rolling
+      if (!stateRef.current.ended && !paused) {
+        const vx = ball.velocity.x;
+        const minVx = 3.2;
+        if (vx < minVx) {
+          Matter.Body.applyForce(ball, ball.position, { x: 0.0015, y: 0 });
+        }
+        // Cap max velocity for control
+        if (ball.velocity.x > 8) {
+          Matter.Body.setVelocity(ball, { x: 8, y: ball.velocity.y });
+        }
+      }
+
+      // Lose if ball falls out
+      if (!stateRef.current.ended && ball.position.y > WORLD_H + 120) {
+        endGame(false);
+      }
+      // Win if ball reaches goal proximity
+      if (!stateRef.current.ended) {
+        const dx = ball.position.x - level.goal.x;
+        const dy = ball.position.y - level.goal.y;
+        if (Math.hypot(dx, dy) < level.goal.r + level.start.r + 20 && ball.position.x > level.goal.x - 80) {
+          endGame(true);
+        }
+      }
+
+      // Draw
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width;
+      const h = canvas.height;
+      const sx = w / WORLD_W;
+      const sy = h / WORLD_H;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // Background gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "#050505");
+      grad.addColorStop(1, "#0a0a12");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = "rgba(0,240,255,0.06)";
+      ctx.lineWidth = 1;
+      const step = 80 * sx;
+      for (let x = 0; x < w; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      const stepY = 80 * sy;
+      for (let y = 0; y < h; y += stepY) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      ctx.setTransform(sx, 0, 0, sy, 0, 0);
+
+      // Platforms
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.shadowColor = "rgba(255,255,255,0.4)";
+      ctx.shadowBlur = 8;
+      for (const p of level.platforms) {
+        ctx.fillRect(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h);
+      }
+      ctx.shadowBlur = 0;
+
+      // Hazards (pink spikes)
+      ctx.fillStyle = "#FF003C";
+      ctx.shadowColor = "#FF003C";
+      ctx.shadowBlur = 16;
+      for (const h of level.hazards) {
+        const x = h.x, y = h.y, hw = h.w / 2, hh = h.h / 2;
+        // Draw as triangles for spike look
+        ctx.beginPath();
+        const spikes = Math.max(2, Math.round(h.w / 20));
+        const step2 = h.w / spikes;
+        for (let i = 0; i < spikes; i++) {
+          const sx1 = x - hw + i * step2;
+          ctx.moveTo(sx1, y + hh);
+          ctx.lineTo(sx1 + step2 / 2, y - hh);
+          ctx.lineTo(sx1 + step2, y + hh);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+
+      // Goal ring
+      const g = level.goal;
+      ctx.strokeStyle = "#FFE600";
+      ctx.shadowColor = "#FFE600";
+      ctx.shadowBlur = 24;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,230,0,0.15)";
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, g.r - 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Drawn ink lines
+      ctx.strokeStyle = "#39FF14";
+      ctx.shadowColor = "#39FF14";
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      for (const seg of drawn) {
+        ctx.beginPath();
+        ctx.moveTo(seg.p1.x, seg.p1.y);
+        ctx.lineTo(seg.p2.x, seg.p2.y);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+
+      // Ball
+      const b = ball.position;
+      ctx.shadowColor = "#00F0FF";
+      ctx.shadowBlur = 30;
+      ctx.fillStyle = "#00F0FF";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, level.start.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      // Inner highlight
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.beginPath();
+      ctx.arc(b.x - level.start.r * 0.3, b.y - level.start.r * 0.3, level.start.r * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    render();
+
+    return () => {
+      cancelAnimationFrame(raf);
+      Matter.Runner.stop(runner);
+      Matter.World.clear(engine.world);
+      Matter.Engine.clear(engine);
+      canvas.removeEventListener("mousedown", handleDown);
+      canvas.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mouseup", handleUp);
+      canvas.removeEventListener("touchstart", handleDown);
+      canvas.removeEventListener("touchmove", handleMove);
+      window.removeEventListener("touchend", handleUp);
+      window.removeEventListener("resize", resizeCanvas);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level.id, resetKey]);
+
+  // Pause handling
+  useEffect(() => {
+    stateRef.current.paused = paused;
+  }, [paused]);
+
+  return (
+    <div ref={wrapperRef} className="absolute inset-0 no-select">
+      <canvas
+        ref={canvasRef}
+        data-testid="game-canvas"
+        className="w-full h-full cursor-crosshair"
+      />
+      {!ready && (
+        <div className="absolute inset-0 flex items-center justify-center text-white/50 font-mono">
+          Loading engine…
+        </div>
+      )}
+    </div>
+  );
+}
