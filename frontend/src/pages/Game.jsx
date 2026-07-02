@@ -15,6 +15,7 @@ export default function Game() {
   const level = useMemo(() => generateLevel(id), [id]);
 
   const [paused, setPaused] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [inkRatio, setInkRatio] = useState(1);
   const [result, setResult] = useState(null); // { won, stars, inkRemaining }
   const [resetKey, setResetKey] = useState(0);
@@ -66,7 +67,7 @@ export default function Game() {
     <div data-testid="game-page" className="w-screen h-screen bg-void relative overflow-hidden">
       <GameCanvas
         level={level}
-        paused={paused || !!result}
+        paused={paused || !!result || tutorialOpen}
         onWin={handleWin}
         onLose={handleLose}
         onInkChange={setInkRatio}
@@ -209,7 +210,7 @@ export default function Game() {
       )}
 
       {/* First-run tutorial (level 1 only, once) */}
-      {id === 1 && <TutorialOverlay />}
+      {id === 1 && <TutorialOverlay onOpenChange={setTutorialOpen} />}
     </div>
   );
 }

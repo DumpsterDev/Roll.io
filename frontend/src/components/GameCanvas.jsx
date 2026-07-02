@@ -30,6 +30,7 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
 
     const engine = Matter.Engine.create();
     engine.world.gravity.y = 1.1;
+    stateRef.current.engine = engine;
 
     const walls = [
       Matter.Bodies.rectangle(-40, WORLD_H / 2, 80, WORLD_H * 2, { isStatic: true, label: "wall" }),
@@ -402,9 +403,11 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [level.id, resetKey]);
 
-  // Pause handling
+  // Pause handling — freeze all physics via timeScale
   useEffect(() => {
     stateRef.current.paused = paused;
+    const eng = stateRef.current.engine;
+    if (eng) eng.timing.timeScale = paused ? 0 : 1;
   }, [paused]);
 
   return (

@@ -27,26 +27,27 @@ const STEPS = [
   },
 ];
 
-export default function TutorialOverlay({ forceShow = false, onClose }) {
+export default function TutorialOverlay({ forceShow = false, onClose, onOpenChange }) {
   const [step, setStep] = useState(0);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    let shouldOpen = false;
     if (forceShow) {
-      setOpen(true);
-      setStep(0);
-      return;
+      shouldOpen = true;
+    } else if (!localStorage.getItem(STORAGE_KEY)) {
+      shouldOpen = true;
     }
-    const seen = localStorage.getItem(STORAGE_KEY);
-    if (!seen) {
-      setOpen(true);
-      setStep(0);
-    }
+    setOpen(shouldOpen);
+    if (shouldOpen) setStep(0);
+    onOpenChange && onOpenChange(shouldOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forceShow]);
 
   const finish = () => {
     localStorage.setItem(STORAGE_KEY, "1");
     setOpen(false);
+    onOpenChange && onOpenChange(false);
     onClose && onClose();
   };
 
