@@ -5,7 +5,6 @@ import Landing from "@/pages/Landing";
 import LevelSelect from "@/pages/LevelSelect";
 import Game from "@/pages/Game";
 import Profile from "@/pages/Profile";
-import Skins from "@/pages/Skins";
 import MusicPlayer from "@/components/MusicPlayer";
 
 function App() {
@@ -17,7 +16,6 @@ function App() {
           <Route path="/levels" element={<LevelSelect />} />
           <Route path="/play/:levelId" element={<Game />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/skins" element={<Skins />} />
         </Routes>
         <MusicPlayer />
       </HashRouter>

@@ -6,10 +6,8 @@ import GameCanvas from "@/components/GameCanvas";
 import ResultModal from "@/components/ResultModal";
 import TutorialOverlay from "@/components/TutorialOverlay";
 import { generateLevel, TOTAL_LEVELS } from "@/lib/levels";
-import { fetchProgress, submitResult } from "@/lib/api";
+import { submitResult } from "@/lib/api";
 import { playSfx, SFX } from "@/lib/sfx";
-import { SKINS, isUnlocked } from "@/lib/skins";
-import { toast } from "sonner";
 
 export default function Game() {
   const { levelId } = useParams();
@@ -48,18 +46,7 @@ export default function Game() {
     setResult({ won: true, stars, inkRemaining });
     playSfx(SFX.win);
     try {
-      const before = await fetchProgress();
-      const after = await submitResult({ levelId: id, stars, inkRemaining });
-      // Detect newly unlocked skins
-      const newlyUnlocked = SKINS.filter(
-        (s) => !isUnlocked(s, before) && isUnlocked(s, after)
-      );
-      newlyUnlocked.forEach((s) => {
-        toast.success(`New skin unlocked: ${s.name}`, {
-          description: s.unlock.label,
-          duration: 4500,
-        });
-      });
+      await submitResult({ levelId: id, stars, inkRemaining });
     } catch (e) { /* offline is fine */ }
   };
   const handleLose = () => {

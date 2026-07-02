@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, CaretRight, ArrowUUpLeft, Question, MedalMilitary, ListBullets, Palette, X } from "@phosphor-icons/react";
+import { Play, CaretRight, ArrowUUpLeft, Question, MedalMilitary, ListBullets, X } from "@phosphor-icons/react";
 import { fetchProgress } from "@/lib/api";
 import { TOTAL_LEVELS } from "@/lib/levels";
 
@@ -40,7 +40,6 @@ export default function Landing() {
       action: go(`/play/${continueId}`),
     },
     { key: "levels", label: "Levels", sub: "50 hand-tuned stages", icon: ListBullets, action: go("/levels") },
-    { key: "skins", label: "Skins", sub: "Unlock ball styles", icon: Palette, action: go("/skins") },
     { key: "how", label: "How to play", sub: "Master the ink", icon: Question, action: () => setModal("how") },
     { key: "credits", label: "Credits", sub: "Built with pixels & physics", icon: MedalMilitary, action: () => setModal("credits") },
   ];
