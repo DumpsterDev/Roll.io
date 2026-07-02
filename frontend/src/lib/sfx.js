@@ -24,6 +24,16 @@ export function playSfx(name) {
   }
 }
 
+export function stopSfx(name) {
+  try {
+    const a = get(name);
+    a.pause();
+    a.currentTime = 0;
+  } catch {
+    /* ignore */
+  }
+}
+
 export const SFX = {
   win: "win.mp3",
   lose: "lose.mp3",
