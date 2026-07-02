@@ -61,8 +61,8 @@ export default function LevelSelect() {
                 transition={{ duration: 0.25, delay: idx * 0.015 }}
               >
                 {unlocked ? (
-                  <Link
-                    to={`/play/${lvl.id}`}
+                  <a
+                    href={`/play/${lvl.id}`}
                     data-testid={`level-card-${lvl.id}`}
                     className="group relative aspect-square rounded-xl flex flex-col items-center justify-center bg-white/5 border border-neon-cyan/40 hover:border-neon-cyan hover:-translate-y-1 hover:shadow-[0_0_20px_rgba(0,240,255,0.5)] transition-all"
                   >
@@ -84,7 +84,7 @@ export default function LevelSelect() {
                       weight="fill"
                       className="absolute top-2 right-2 text-neon-cyan opacity-0 group-hover:opacity-100 transition-opacity"
                     />
-                  </Link>
+                  </a>
                 ) : (
                   <div
                     data-testid={`level-card-locked-${lvl.id}`}

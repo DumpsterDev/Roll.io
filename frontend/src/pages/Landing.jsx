@@ -1,161 +1,217 @@
-import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Play, Sparkle, Lightning, Trophy } from "@phosphor-icons/react";
-import Nav from "@/components/Nav";
+import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Play, CaretRight, ArrowUUpLeft, Question, MedalMilitary, ListBullets, X } from "@phosphor-icons/react";
+import { fetchProgress } from "@/lib/api";
+import { TOTAL_LEVELS } from "@/lib/levels";
 
-const HERO_BG =
-  "https://images.unsplash.com/photo-1625685554446-9c0dc87d506a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwxfHxuZW9uJTIwbGFzZXIlMjBhYnN0cmFjdCUyMGRhcmslMjBiYWNrZ3JvdW5kfGVufDB8fHx8MTc4Mjk3MzE1MXww&ixlib=rb-4.1.0&q=85";
-
+/**
+ * Traditional stacked game menu — reimagined in Roll.io's neon aesthetic.
+ * PLAY / CONTINUE / LEVELS / HOW TO PLAY / CREDITS
+ */
 export default function Landing() {
+  const [continueId, setContinueId] = useState(1);
+  const [totalStars, setTotalStars] = useState(0);
+  const [modal, setModal] = useState(null); // 'how' | 'credits' | null
+
+  useEffect(() => {
+    fetchProgress()
+      .then((p) => {
+        setTotalStars(p.total_stars || 0);
+        const cleared = Object.keys(p.levels || {})
+          .map((k) => Number(k))
+          .sort((a, b) => a - b);
+        const nextUncleared = cleared.length ? Math.min(cleared[cleared.length - 1] + 1, TOTAL_LEVELS) : 1;
+        setContinueId(nextUncleared);
+      })
+      .catch(() => {});
+  }, []);
+
+  const go = (path) => () => (window.location.href = path);
+
+  const items = [
+    { key: "play", label: "Play", sub: "Start from level 01", icon: Play, action: go("/play/1"), primary: true },
+    {
+      key: "continue",
+      label: "Continue",
+      sub: `Jump to level ${String(continueId).padStart(2, "0")}`,
+      icon: ArrowUUpLeft,
+      action: go(`/play/${continueId}`),
+    },
+    { key: "levels", label: "Levels", sub: "50 hand-tuned stages", icon: ListBullets, action: go("/levels") },
+    { key: "how", label: "How to play", sub: "Master the ink", icon: Question, action: () => setModal("how") },
+    { key: "credits", label: "Credits", sub: "Built with pixels & physics", icon: MedalMilitary, action: () => setModal("credits") },
+  ];
+
   return (
     <div data-testid="landing-page" className="min-h-screen bg-void text-white relative overflow-hidden">
-      <Nav current="home" />
+      {/* Ambient background */}
+      <div className="absolute inset-0 bg-neon-grid-animated" />
+      <div className="absolute inset-0" style={{
+        background:
+          "radial-gradient(ellipse at 20% 30%, rgba(0,240,255,0.18), transparent 55%), radial-gradient(ellipse at 80% 70%, rgba(255,0,60,0.12), transparent 60%)",
+      }} />
+      {/* Floating decorative ball */}
+      <div
+        className="hidden md:block absolute right-[10%] top-1/2 -translate-y-1/2 w-24 h-24 rounded-full bg-neon-cyan animate-float-y"
+        style={{ boxShadow: "0 0 40px #00F0FF, 0 0 120px rgba(0,240,255,0.5)" }}
+      />
+      <div
+        className="hidden md:block absolute right-[8%] top-[68%] w-6 h-6 rounded-full bg-neon-pink"
+        style={{ boxShadow: "0 0 20px #FF003C" }}
+      />
 
-      {/* Hero background */}
-      <div className="absolute inset-0 z-0">
-        <img
-          src={HERO_BG}
-          alt=""
-          className="absolute inset-0 w-full h-full object-cover opacity-40"
-        />
-        <div className="absolute inset-0 bg-void/80 bg-neon-grid" />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-void/40 to-void" />
-      </div>
-
-      <main className="relative z-10 max-w-7xl mx-auto px-6 pt-40 pb-24">
-        <div className="grid lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-8">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex items-center gap-2 mb-6 px-3 py-1.5 rounded-full glass-panel"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-neon-green shadow-[0_0_8px_#39FF14]" />
-              <span className="font-mono text-xs uppercase tracking-[0.25em] text-white/70">
-                50 hand-tuned neon levels
-              </span>
-            </motion.div>
-
-            <motion.h1
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.1 }}
-              className="font-display font-black tracking-tighter leading-[0.85] text-[64px] sm:text-[96px] lg:text-[144px] text-white"
-            >
-              ROLL.<span className="text-neon-cyan text-glow-cyan">IO</span>
-            </motion.h1>
-
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.25 }}
-              className="mt-6 max-w-xl text-lg text-white/70 leading-relaxed font-mono"
-            >
-              A ball rolls right. The world drops away. You have a limited
-              amount of neon ink — draw bridges, ramps and last-ditch loops to
-              keep it moving. 50 levels. One line at a time.
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
-              className="mt-10 flex flex-wrap items-center gap-4"
-            >
-              <Link to="/levels" data-testid="landing-play-btn">
-                <button className="btn-neon inline-flex items-center gap-2">
-                  <Play size={16} weight="fill" />
-                  Play now
-                </button>
-              </Link>
-              <Link to="/profile" data-testid="landing-profile-btn">
-                <button className="btn-neon-outline inline-flex items-center gap-2">
-                  <Trophy size={14} weight="bold" />
-                  Progress
-                </button>
-              </Link>
-            </motion.div>
-
-            <div className="mt-14 grid grid-cols-3 gap-4 max-w-xl">
-              {[
-                { icon: Sparkle, label: "Draw physics", color: "text-neon-cyan" },
-                { icon: Lightning, label: "50 levels", color: "text-neon-yellow" },
-                { icon: Trophy, label: "Earn 3 stars", color: "text-neon-green" },
-              ].map((f) => (
-                <div key={f.label} className="glass-panel rounded-2xl p-4">
-                  <f.icon size={20} weight="duotone" className={f.color} />
-                  <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.2em] text-white/70">
-                    {f.label}
-                  </p>
-                </div>
-              ))}
-            </div>
+      <main className="relative z-10 min-h-screen flex flex-col items-center justify-center px-6 py-14">
+        {/* Title */}
+        <motion.div
+          initial={{ opacity: 0, y: -16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="text-center mb-10"
+        >
+          <div className="inline-flex items-center gap-2 mb-4 px-3 py-1.5 rounded-full glass-panel">
+            <span className="w-1.5 h-1.5 rounded-full bg-neon-green shadow-[0_0_8px_#39FF14]" />
+            <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-white/70">
+              Neon physics · 50 levels
+            </span>
           </div>
+          <h1 className="font-display font-black tracking-tighter leading-none text-6xl sm:text-7xl md:text-8xl">
+            ROLL<span className="text-neon-cyan text-glow-cyan">.IO</span>
+          </h1>
+          <p className="mt-3 font-mono text-xs uppercase tracking-[0.4em] text-white/40">
+            Draw · Roll · Survive
+          </p>
+        </motion.div>
 
-          {/* Right-hand decorative preview */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="lg:col-span-4"
-          >
-            <div className="glass-panel rounded-3xl p-8 relative overflow-hidden">
-              <div className="absolute inset-0 bg-neon-grid opacity-40" />
-              <div className="relative">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-white/50">
-                    Preview
-                  </span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-neon-green">
-                    ● Live
-                  </span>
-                </div>
-                {/* Mini scene */}
-                <div className="relative mt-6 h-56">
-                  <div className="absolute left-4 bottom-16 w-16 h-1.5 bg-white/60 rounded-full" />
-                  <div className="absolute right-4 bottom-8 w-20 h-1.5 bg-white/60 rounded-full" />
-                  <svg className="absolute inset-0 w-full h-full" viewBox="0 0 200 200">
-                    <path
-                      d="M 30 130 Q 100 200 170 150"
-                      stroke="#39FF14"
-                      strokeWidth="3"
-                      fill="none"
-                      strokeLinecap="round"
-                      style={{ filter: "drop-shadow(0 0 6px #39FF14)" }}
-                    />
-                  </svg>
-                  <div
-                    className="absolute left-6 top-16 w-6 h-6 rounded-full bg-neon-cyan animate-float-y"
-                    style={{ boxShadow: "0 0 20px #00F0FF, 0 0 40px #00F0FF" }}
-                  />
-                  <div
-                    className="absolute right-8 bottom-6 w-4 h-4 rounded-full bg-neon-pink"
-                    style={{ boxShadow: "0 0 20px #FF003C" }}
-                  />
-                </div>
-                <div className="mt-6 flex items-center justify-between font-mono text-xs">
-                  <span className="text-white/50 uppercase tracking-[0.25em]">Ink</span>
-                  <span className="text-neon-green">72%</span>
-                </div>
-                <div className="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full bg-neon-green"
-                    style={{ width: "72%", boxShadow: "0 0 12px #39FF14" }}
-                  />
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        </div>
+        {/* Stacked menu */}
+        <motion.nav
+          initial="hidden"
+          animate="show"
+          variants={{
+            hidden: {},
+            show: { transition: { staggerChildren: 0.06, delayChildren: 0.15 } },
+          }}
+          className="w-full max-w-md flex flex-col gap-3"
+          data-testid="menu-stack"
+        >
+          {items.map((item) => (
+            <motion.button
+              key={item.key}
+              variants={{
+                hidden: { opacity: 0, y: 16 },
+                show: { opacity: 1, y: 0, transition: { duration: 0.35 } },
+              }}
+              whileHover={{ x: 4 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={item.action}
+              data-testid={`menu-${item.key}`}
+              className={`group relative overflow-hidden rounded-2xl px-6 py-4 text-left flex items-center gap-4 transition-all border ${
+                item.primary
+                  ? "bg-neon-cyan/10 border-neon-cyan/60 hover:border-neon-cyan hover:shadow-[0_0_28px_rgba(0,240,255,0.5)]"
+                  : "glass-panel hover:border-neon-cyan/50 hover:shadow-[0_0_20px_rgba(0,240,255,0.25)]"
+              }`}
+            >
+              {/* Left accent bar */}
+              <span
+                className={`absolute left-0 top-0 bottom-0 w-1 ${
+                  item.primary ? "bg-neon-cyan" : "bg-white/20 group-hover:bg-neon-cyan"
+                } transition-colors`}
+                style={item.primary ? { boxShadow: "0 0 12px #00F0FF" } : {}}
+              />
+              {/* Icon block */}
+              <span
+                className={`w-11 h-11 rounded-xl flex items-center justify-center ${
+                  item.primary ? "bg-neon-cyan text-black" : "bg-white/5 text-neon-cyan border border-white/10"
+                }`}
+                style={item.primary ? { boxShadow: "0 0 20px rgba(0,240,255,0.55)" } : {}}
+              >
+                <item.icon size={20} weight={item.primary ? "fill" : "duotone"} />
+              </span>
+              {/* Text */}
+              <span className="flex-1">
+                <span className="block font-display font-black text-lg tracking-tight leading-none">
+                  {item.label}
+                </span>
+                <span className="block mt-1 font-mono text-[10px] uppercase tracking-[0.22em] text-white/50">
+                  {item.sub}
+                </span>
+              </span>
+              <CaretRight
+                size={18}
+                weight="bold"
+                className={`${item.primary ? "text-neon-cyan" : "text-white/30 group-hover:text-neon-cyan"} transition-colors`}
+              />
+            </motion.button>
+          ))}
+        </motion.nav>
+
+        {/* Footer stats */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.6 }}
+          className="mt-10 flex items-center gap-6 font-mono text-[10px] uppercase tracking-[0.3em] text-white/40"
+        >
+          <span>⚡ Stars: <span className="text-neon-yellow">{totalStars}/{TOTAL_LEVELS * 3}</span></span>
+          <span className="w-px h-3 bg-white/10" />
+          <span>v1.0</span>
+        </motion.div>
       </main>
 
-      <footer className="relative z-10 border-t border-white/5">
-        <div className="max-w-7xl mx-auto px-6 py-6 flex items-center justify-between text-white/40 font-mono text-[11px] uppercase tracking-[0.25em]">
-          <span>© Roll.io</span>
-          <span>Neon physics · Draw · Roll · Survive</span>
-        </div>
-      </footer>
+      {/* Modals */}
+      <AnimatePresence>
+        {modal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-30 bg-black/70 backdrop-blur-md flex items-center justify-center p-6"
+            onClick={() => setModal(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-panel rounded-3xl max-w-lg w-full p-8 border-2 border-neon-cyan/30 relative"
+              data-testid={`modal-${modal}`}
+            >
+              <button
+                onClick={() => setModal(null)}
+                data-testid="modal-close"
+                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 border border-white/10 hover:border-neon-cyan/60 text-white/70 inline-flex items-center justify-center"
+              >
+                <X size={14} weight="bold" />
+              </button>
+              {modal === "how" && (
+                <>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-neon-cyan">// How to play</p>
+                  <h2 className="mt-2 font-display font-black text-3xl tracking-tighter">Draw the way.</h2>
+                  <ul className="mt-6 space-y-3 font-mono text-sm text-white/70">
+                    <li className="flex gap-3"><span className="text-neon-cyan">01</span> The cyan ball rolls right automatically.</li>
+                    <li className="flex gap-3"><span className="text-neon-cyan">02</span> Click &amp; drag on the screen to draw neon lines.</li>
+                    <li className="flex gap-3"><span className="text-neon-cyan">03</span> Each line consumes ink. Watch the meter.</li>
+                    <li className="flex gap-3"><span className="text-neon-cyan">04</span> Reach the yellow ring to clear the level.</li>
+                    <li className="flex gap-3"><span className="text-neon-pink">05</span> Avoid pink spikes and bottomless gaps.</li>
+                  </ul>
+                </>
+              )}
+              {modal === "credits" && (
+                <>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-neon-cyan">// Credits</p>
+                  <h2 className="mt-2 font-display font-black text-3xl tracking-tighter">Made with pixels &amp; physics.</h2>
+                  <div className="mt-6 space-y-2 font-mono text-sm text-white/70">
+                    <p><span className="text-white/40">Engine · </span>Matter.js</p>
+                    <p><span className="text-white/40">UI · </span>React + Tailwind + Framer Motion</p>
+                    <p><span className="text-white/40">Icons · </span>Phosphor</p>
+                    <p><span className="text-white/40">Fonts · </span>Unbounded / Azeret Mono</p>
+                    <p className="pt-4 text-white/40">© Roll.io — a neon lab experiment.</p>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

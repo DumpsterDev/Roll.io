@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { Star, ArrowClockwise, CaretRight, House } from "@phosphor-icons/react";
 import { motion } from "framer-motion";
 
-export default function ResultModal({ won, stars = 0, inkRemaining = 0, onRetry, nextLevelId }) {
+export default function ResultModal({ won, stars = 0, inkRemaining = 0, onRetry, onNext, nextLevelId }) {
   return (
     <div
       data-testid="result-modal"
