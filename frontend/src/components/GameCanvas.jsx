@@ -40,7 +40,8 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       Matter.Bodies.rectangle(p.x, p.y, p.w, p.h, {
         isStatic: true,
         label: "platform",
-        friction: 0.02,
+        friction: 0,
+        frictionStatic: 0,
         render: { fillStyle: "#ffffff" },
       })
     );
@@ -54,9 +55,10 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     );
 
     const ball = Matter.Bodies.circle(level.start.x, level.start.y, level.start.r, {
-      restitution: 0.15,
-      friction: 0.02,
-      frictionAir: 0.005,
+      restitution: 0.1,
+      friction: 0,
+      frictionStatic: 0,
+      frictionAir: 0,
       density: 0.002,
       label: "ball",
     });
@@ -108,7 +110,8 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       const body = Matter.Bodies.rectangle(cx, cy, useLen, 8, {
         isStatic: true,
         angle,
-        friction: 0.05,
+        friction: 0,
+        frictionStatic: 0,
         label: "ink",
       });
       Matter.Composite.add(engine.world, body);
