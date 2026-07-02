@@ -62,8 +62,8 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     });
 
     Matter.Composite.add(engine.world, [...walls, ...platforms, ...hazards, ball]);
-    // Kick the ball rightward on spawn so it rolls immediately
-    Matter.Body.setVelocity(ball, { x: 4, y: 0 });
+    // Give the ball an initial rightward kick — let physics take over from here.
+    Matter.Body.setVelocity(ball, { x: 5, y: 0 });
 
     // Drawing state
     const drawn = []; // { body, length }
@@ -150,11 +150,27 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
     window.addEventListener("touchend", handleUp);
 
     // Collisions
+    let groundedCount = 0;
+    let grounded = false;
     Matter.Events.on(engine, "collisionStart", (e) => {
       for (const pair of e.pairs) {
         const labels = [pair.bodyA.label, pair.bodyB.label];
-        if (labels.includes("ball") && labels.includes("hazard")) {
-          endGame(false);
+        if (labels.includes("ball")) {
+          if (labels.includes("hazard")) {
+            endGame(false);
+          } else if (labels.includes("platform") || labels.includes("ink")) {
+            groundedCount += 1;
+            grounded = groundedCount > 0;
+          }
+        }
+      }
+    });
+    Matter.Events.on(engine, "collisionEnd", (e) => {
+      for (const pair of e.pairs) {
+        const labels = [pair.bodyA.label, pair.bodyB.label];
+        if (labels.includes("ball") && (labels.includes("platform") || labels.includes("ink"))) {
+          groundedCount = Math.max(0, groundedCount - 1);
+          grounded = groundedCount > 0;
         }
       }
     });
