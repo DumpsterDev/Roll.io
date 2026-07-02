@@ -1,5 +1,5 @@
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { HashRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 import Landing from "@/pages/Landing";
 import LevelSelect from "@/pages/LevelSelect";
@@ -10,7 +10,7 @@ import MusicPlayer from "@/components/MusicPlayer";
 function App() {
   return (
     <div className="App">
-      <BrowserRouter>
+      <HashRouter>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/levels" element={<LevelSelect />} />
@@ -18,7 +18,7 @@ function App() {
           <Route path="/profile" element={<Profile />} />
         </Routes>
         <MusicPlayer />
-      </BrowserRouter>
+      </HashRouter>
       <Toaster theme="dark" position="top-center" />
     </div>
   );

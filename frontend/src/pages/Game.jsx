@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, ArrowClockwise, Pause, Play as PlayIcon, Drop } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowClockwise, Pause, Play as PlayIcon, Drop, CornersOut, CornersIn } from "@phosphor-icons/react";
 import GameCanvas from "@/components/GameCanvas";
 import ResultModal from "@/components/ResultModal";
+import TutorialOverlay from "@/components/TutorialOverlay";
 import { generateLevel, TOTAL_LEVELS } from "@/lib/levels";
 import { submitResult } from "@/lib/api";
 
@@ -17,6 +18,21 @@ export default function Game() {
   const [inkRatio, setInkRatio] = useState(1);
   const [result, setResult] = useState(null); // { won, stars, inkRemaining }
   const [resetKey, setResetKey] = useState(0);
+  const [isFs, setIsFs] = useState(false);
+
+  useEffect(() => {
+    const onFs = () => setIsFs(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  };
 
   useEffect(() => {
     setResult(null);
@@ -85,6 +101,14 @@ export default function Game() {
           </div>
 
           <div className="pointer-events-auto flex items-center gap-3">
+            <button
+              onClick={toggleFullscreen}
+              data-testid="game-fullscreen"
+              aria-label="Toggle fullscreen"
+              className="glass-panel rounded-full w-11 h-11 inline-flex items-center justify-center text-white/70 hover:text-white transition"
+            >
+              {isFs ? <CornersIn size={16} weight="bold" /> : <CornersOut size={16} weight="bold" />}
+            </button>
             <button
               onClick={() => setPaused((p) => !p)}
               data-testid="game-pause"
@@ -183,6 +207,9 @@ export default function Game() {
           nextLevelId={result.won ? nextId : null}
         />
       )}
+
+      {/* First-run tutorial (level 1 only, once) */}
+      {id === 1 && <TutorialOverlay />}
     </div>
   );
 }
