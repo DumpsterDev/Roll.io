@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Matter from "matter-js";
 import { WORLD_W, WORLD_H } from "@/lib/levels";
 import { playSfx, stopSfx, SFX } from "@/lib/sfx";
+import { getEquippedSkinId, getSkinById, skinImageUrl } from "@/lib/skins";
 
 /**
  * GameCanvas – Matter.js physics + custom neon renderer + line drawing.
@@ -22,6 +23,14 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    // Equipped skin
+    const skin = getSkinById(getEquippedSkinId());
+    const skinImg = new Image();
+    let skinReady = false;
+    skinImg.onload = () => { skinReady = true; };
+    skinImg.onerror = () => { skinReady = false; };
+    skinImg.src = skinImageUrl(skin.id);
 
     // Reset lifecycle flag on every (re)mount / retry
     stateRef.current.ended = false;
@@ -373,20 +382,33 @@ export default function GameCanvas({ level, paused, onWin, onLose, onInkChange, 
       }
       ctx.shadowBlur = 0;
 
-      // Ball
+      // Ball (uses equipped skin — image if present, else colored gradient)
       const b = ball.position;
-      ctx.shadowColor = "#00F0FF";
+      const r = level.start.r;
+      ctx.shadowColor = skin.glow;
       ctx.shadowBlur = 30;
-      ctx.fillStyle = "#00F0FF";
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, level.start.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (skinReady) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(skinImg, b.x - r, b.y - r, r * 2, r * 2);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = skin.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.shadowBlur = 0;
-      // Inner highlight
-      ctx.fillStyle = "rgba(255,255,255,0.85)";
-      ctx.beginPath();
-      ctx.arc(b.x - level.start.r * 0.3, b.y - level.start.r * 0.3, level.start.r * 0.35, 0, Math.PI * 2);
-      ctx.fill();
+      if (!skinReady) {
+        // Highlight only on generated gradient
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.beginPath();
+        ctx.arc(b.x - r * 0.3, b.y - r * 0.3, r * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     render();
 

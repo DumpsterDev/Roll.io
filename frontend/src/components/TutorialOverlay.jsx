@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CaretRight, Cursor, Drop, Target, WarningOctagon, X } from "@phosphor-icons/react";
+import { CaretRight, Cursor, Drop, Target, WarningOctagon, Palette, X } from "@phosphor-icons/react";
 
 const STORAGE_KEY = "rollio_tutorial_seen";
 
@@ -24,6 +24,11 @@ const STEPS = [
     icon: WarningOctagon,
     title: "Avoid pink spikes",
     body: "Pink = death. Also don't fall off the world. If the ball gets stuck for 1 second, you retry automatically.",
+  },
+  {
+    icon: Palette,
+    title: "Unlock skins",
+    body: "Beat levels, score 3★ on milestone stages, and rack up total stars to unlock 14 ball skins. Equip them from the Skins menu.",
   },
 ];
 
