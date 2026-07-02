@@ -48,7 +48,18 @@ function fromFile(fileName) {
   };
 }
 
-export const SKINS = req.keys().map(fromFile);
+// Always-present built-in skin (no file required).
+const DEFAULT_SKIN = {
+  id: "default",
+  name: "Default",
+  image: null,
+  color: "#00F0FF",
+  glow: "#00F0FF",
+  unlock: { type: "default", label: "Always unlocked" },
+  builtin: true,
+};
+
+export const SKINS = [DEFAULT_SKIN, ...req.keys().map(fromFile)];
 
 const EQUIPPED_KEY = "rollio_skin_v1";
 
